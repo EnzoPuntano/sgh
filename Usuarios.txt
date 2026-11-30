@@ -1,0 +1,26 @@
+Usuarios
+------------------------------------------
+Mantenimiento
+
+Usuario: LucasMQ
+
+Contraseña: LucasMQ123
+------------------------------------------
+Gerente
+
+Usuario: Gerente
+
+Contraseña: 
+------------------------------------------
+Cliente
+
+Usuario: EnzoPuntano
+
+Contraseña: ENZO_91231
+------------------------------------------
+Limpieza
+
+Usuario: AnaPerez
+
+Contraseña: Anaperez123
+------------------------------------------
