@@ -10,7 +10,7 @@ Gerente
 
 Usuario: Gerente
 
-Contraseña: 
+Contraseña: Gerente2026!
 ------------------------------------------
 Cliente
 
