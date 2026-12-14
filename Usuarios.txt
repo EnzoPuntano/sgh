@@ -17,6 +17,12 @@ Cliente
 Usuario: EnzoPuntano
 
 Contraseña: ENZO_91231
+---
+Cliente 2
+
+Usuario: Leoponzio
+
+Contraseña: Leoponzio
 ------------------------------------------
 Limpieza
 

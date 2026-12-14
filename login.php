@@ -1,3 +1,4 @@
+
 <?php
 require_once __DIR__ . '/config/conexion.php';
 require_once __DIR__ . '/config/auth.php';
@@ -43,6 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $error = 'Usuario o contraseña incorrectos.';
 }
 ?>
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -51,8 +53,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <title>Ingresar | SGH</title>
     <link rel="stylesheet" href="css/styles.css">
 </head>
+
 <body class="login-body">
     <main class="login-card">
+
         <h1>SGH</h1>
         <p>Sistema de Gestión Hotelera</p>
 
@@ -61,16 +65,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <?php endif; ?>
 
         <form method="POST" action="login.php">
+
             <label for="username">Usuario</label>
-            <input id="username" name="username"
-                   required autocomplete="username">
+            <input
+                id="username"
+                name="username"
+                required
+                autocomplete="username"
+            >
 
             <label for="password">Contraseña</label>
-            <input id="password" type="password" name="password"
-                   required autocomplete="current-password">
+            <input
+                id="password"
+                type="password"
+                name="password"
+                required
+                autocomplete="current-password"
+            >
 
             <button type="submit">Ingresar</button>
+
         </form>
+
+        <p>
+            ¿Todavía no tenés cuenta?
+            <a href="registro.php">Crear cuenta</a>
+        </p>
+
     </main>
 </body>
 </html>

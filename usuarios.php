@@ -1,3 +1,4 @@
+
 <?php
 require_once __DIR__ . '/config/conexion.php';
 require_once __DIR__ . '/config/auth.php';
@@ -6,7 +7,7 @@ requiereLogin();
 
 $rolActual = $_SESSION['usuario']['rol'];
 
-if (!in_array($rolActual, ['Gerente', 'Recepcionista'], true)) {
+if ($rolActual !== 'Gerente') {
     http_response_code(403);
     exit('No tenés permiso para gestionar usuarios.');
 }
@@ -18,6 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         $accion = $_POST['accion'] ?? '';
 
+        // Crear usuario
         if ($accion === 'crear') {
             $nombre = trim($_POST['nombre'] ?? '');
             $apellido = trim($_POST['apellido'] ?? '');
@@ -27,25 +29,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $rolId = (int)($_POST['rol_id'] ?? 0);
 
             $stmt = $pdo->prepare(
-                'SELECT id, nombre FROM roles WHERE id = ?'
+                'SELECT id FROM roles WHERE id = ?'
             );
             $stmt->execute([$rolId]);
-            $rolNuevo = $stmt->fetch();
+            $rolNuevo = $stmt->fetchColumn();
 
-            if ($nombre === '' || $apellido === '' ||
+            if (
+                $nombre === '' ||
+                $apellido === '' ||
                 !filter_var($email, FILTER_VALIDATE_EMAIL) ||
                 !preg_match('/^[a-zA-Z0-9_.-]{3,50}$/', $username) ||
-                strlen($password) < 8 || !$rolNuevo) {
+                strlen($password) < 8 ||
+                !$rolNuevo
+            ) {
                 throw new Exception(
                     'Completá los campos correctamente. La contraseña debe tener al menos 8 caracteres.'
-                );
-            }
-
-            // La recepcionista solamente puede crear clientes.
-            if ($rolActual === 'Recepcionista' &&
-                $rolNuevo['nombre'] !== 'Cliente') {
-                throw new Exception(
-                    'La recepcionista solamente puede registrar clientes.'
                 );
             }
 
@@ -58,19 +56,70 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
 
             $stmt->execute([
-                $nombre, $apellido, $email, $username, $hash, $rolId
+                $nombre,
+                $apellido,
+                $email,
+                $username,
+                $hash,
+                $rolId
             ]);
 
             $mensaje = 'Usuario creado correctamente.';
         }
 
-        if ($accion === 'estado') {
-            if ($rolActual !== 'Gerente') {
+        // Cambiar rol de un usuario existente
+        if ($accion === 'rol') {
+            $id = (int)($_POST['id'] ?? 0);
+            $rolId = (int)($_POST['rol_id'] ?? 0);
+
+            if ($id < 1 || $rolId < 1) {
+                throw new Exception('Datos incorrectos.');
+            }
+
+            if ($id === (int)$_SESSION['usuario']['id']) {
                 throw new Exception(
-                    'Solo el gerente puede activar o desactivar usuarios.'
+                    'No podés modificar tu propio rol.'
                 );
             }
 
+            $stmt = $pdo->prepare(
+                'SELECT id FROM roles WHERE id = ?'
+            );
+            $stmt->execute([$rolId]);
+
+            if (!$stmt->fetchColumn()) {
+                throw new Exception('El rol seleccionado no existe.');
+            }
+
+            $stmt = $pdo->prepare(
+                'SELECT u.id, r.nombre AS rol
+                 FROM usuarios u
+                 JOIN roles r ON r.id = u.rol_id
+                 WHERE u.id = ?'
+            );
+            $stmt->execute([$id]);
+            $objetivo = $stmt->fetch();
+
+            if (!$objetivo) {
+                throw new Exception('Usuario no encontrado.');
+            }
+
+            if ($objetivo['rol'] === 'Gerente') {
+                throw new Exception(
+                    'No se puede modificar el rol de otro gerente desde esta pantalla.'
+                );
+            }
+
+            $stmt = $pdo->prepare(
+                'UPDATE usuarios SET rol_id = ? WHERE id = ?'
+            );
+            $stmt->execute([$rolId, $id]);
+
+            $mensaje = 'Rol del usuario actualizado correctamente.';
+        }
+
+        // Activar o desactivar usuario
+        if ($accion === 'estado') {
             $id = (int)($_POST['id'] ?? 0);
             $activo = (int)($_POST['activo'] ?? -1);
 
@@ -86,7 +135,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $stmt = $pdo->prepare(
                 'SELECT u.id, r.nombre AS rol
-                 FROM usuarios u JOIN roles r ON r.id = u.rol_id
+                 FROM usuarios u
+                 JOIN roles r ON r.id = u.rol_id
                  WHERE u.id = ?'
             );
             $stmt->execute([$id]);
@@ -129,6 +179,7 @@ $usuarios = $pdo->query(
      ORDER BY u.id DESC'
 )->fetchAll();
 ?>
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -138,6 +189,7 @@ $usuarios = $pdo->query(
     <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
+
 <header class="topbar">
     <h1>SGH | Usuarios</h1>
     <a href="index.php">Volver al panel</a>
@@ -180,12 +232,6 @@ $usuarios = $pdo->query(
             <label>Rol</label>
             <select name="rol_id" required>
                 <?php foreach ($roles as $r): ?>
-                    <?php
-                    if ($rolActual === 'Recepcionista' &&
-                        $r['nombre'] !== 'Cliente') {
-                        continue;
-                    }
-                    ?>
                     <option value="<?= (int)$r['id'] ?>">
                         <?= htmlspecialchars($r['nombre']) ?>
                     </option>
@@ -201,26 +247,56 @@ $usuarios = $pdo->query(
     <section class="menu-grid">
         <?php foreach ($usuarios as $u): ?>
             <article class="menu-card">
-                <h3><?= htmlspecialchars($u['nombre'] . ' ' . $u['apellido']) ?></h3>
+
+                <h3>
+                    <?= htmlspecialchars($u['nombre'] . ' ' . $u['apellido']) ?>
+                </h3>
+
                 <p>Usuario: <?= htmlspecialchars($u['username']) ?></p>
                 <p>Correo: <?= htmlspecialchars($u['email']) ?></p>
                 <p>Rol: <?= htmlspecialchars($u['rol']) ?></p>
                 <p>Estado: <?= $u['activo'] ? 'Activo' : 'Inactivo' ?></p>
 
-                <?php if ($rolActual === 'Gerente' && $u['rol'] !== 'Gerente'): ?>
+                <?php if ($u['rol'] !== 'Gerente'): ?>
+
+                    <form method="POST">
+                        <input type="hidden" name="accion" value="rol">
+                        <input type="hidden" name="id"
+                               value="<?= (int)$u['id'] ?>">
+
+                        <label>Cambiar rol</label>
+
+                        <select name="rol_id" required>
+                            <?php foreach ($roles as $r): ?>
+                                <option
+                                    value="<?= (int)$r['id'] ?>"
+                                    <?= $r['nombre'] === $u['rol'] ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars($r['nombre']) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+
+                        <button type="submit">Guardar rol</button>
+                    </form>
+
                     <form method="POST">
                         <input type="hidden" name="accion" value="estado">
-                        <input type="hidden" name="id" value="<?= (int)$u['id'] ?>">
+                        <input type="hidden" name="id"
+                               value="<?= (int)$u['id'] ?>">
                         <input type="hidden" name="activo"
                                value="<?= $u['activo'] ? 0 : 1 ?>">
+
                         <button type="submit">
                             <?= $u['activo'] ? 'Desactivar' : 'Activar' ?>
                         </button>
                     </form>
+
                 <?php endif; ?>
+
             </article>
         <?php endforeach; ?>
     </section>
 </main>
+
 </body>
 </html>
