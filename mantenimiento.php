@@ -189,13 +189,14 @@ $incidencias = $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mantenimiento - SGH</title>
     <link rel="stylesheet" href="css/styles.css">
-</head>
-<body>
-<div class="dashboard">
     <div class="topbar">
         <h1>Gestión de mantenimiento</h1>
         <a href="index.php">Volver al inicio</a>
     </div>
+</head>
+<body>
+<div class="dashboard">
+    
 
     <?php if ($mensaje): ?>
         <p><?= htmlspecialchars($mensaje) ?></p>
